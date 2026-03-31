@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF小冊子作成</title>
+    <style>
+        :root {
+            --bg: #eef2f3;
+            --panel: #ffffff;
+            --text: #1f2933;
+            --subtle: #52606d;
+            --line: #d9e2ec;
+            --accent: #1565c0;
+            --accent-hover: #0d47a1;
+            --ok: #1b8a5a;
+            --error: #c62828;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px;
+            background:
+                radial-gradient(circle at top, rgba(21, 101, 192, 0.12), transparent 28%),
+                linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+            font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+            color: var(--text);
+        }
+
+        .wrap {
+            width: min(720px, 100%);
+            margin: 0 auto;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(21, 101, 192, 0.08);
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: clamp(28px, 5vw, 38px);
+            line-height: 1.1;
+        }
+
+        .lead {
+            margin: 0 0 24px;
+            color: var(--subtle);
+            line-height: 1.6;
+        }
+
+        .field {
+            margin-bottom: 18px;
+        }
+
+        .field-title {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+
+        .checklist {
+            display: grid;
+            gap: 12px;
+            margin: 20px 0 24px;
+        }
+
+        .check-item {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            padding: 14px 16px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fbfdff;
+        }
+
+        .check-item input {
+            margin-top: 3px;
+        }
+
+        .check-item strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 15px;
+        }
+
+        .check-item span {
+            display: block;
+            color: var(--subtle);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px 18px;
+            border: none;
+            border-radius: 999px;
+            background: linear-gradient(135deg, var(--accent) 0%, #1976d2 100%);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+            box-shadow: 0 16px 28px rgba(21, 101, 192, 0.24);
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            background: linear-gradient(135deg, var(--accent-hover) 0%, var(--accent) 100%);
+        }
+
+        button:disabled {
+            cursor: wait;
+            opacity: 0.7;
+            box-shadow: none;
+        }
+
+        .status {
+            margin-top: 18px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: #f8fafc;
+            border: 1px solid var(--line);
+            color: var(--subtle);
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+
+        .status.error {
+            color: var(--error);
+            border-color: rgba(198, 40, 40, 0.28);
+            background: rgba(198, 40, 40, 0.05);
+        }
+
+        .status.success {
+            color: var(--ok);
+            border-color: rgba(27, 138, 90, 0.24);
+            background: rgba(27, 138, 90, 0.05);
+        }
+
+        .downloads {
+            display: grid;
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .download-link {
+            display: block;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: #f3f8ff;
+            border: 1px solid rgba(21, 101, 192, 0.16);
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .notes {
+            margin-top: 20px;
+            color: var(--subtle);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="panel">
+            <h1>PDF小冊子作成</h1>
+            <p class="lead">
+                冊子印刷用の面付けを、空白ページの自動補完つきで作成します。
+                統合PDFは「表1 → 裏1 → 表2 → 裏2...」の順で出力します。
+            </p>
+
+            <div class="field">
+                <label class="field-title" for="pdfUpload">PDFファイル</label>
+                <input type="file" id="pdfUpload" accept="application/pdf">
+            </div>
+
+            <div class="checklist">
+                <label class="check-item">
+                    <input type="checkbox" id="mergeBooklets">
+                    <div>
+                        <strong>おもてと裏を1つに統合</strong>
+                        <span>両面印刷しやすいよう、各シートの表裏を交互に並べた1つのPDFを作成します。</span>
+                    </div>
+                </label>
+                <label class="check-item">
+                    <input type="checkbox" id="monochrome">
+                    <div>
+                        <strong>グレースケール化</strong>
+                        <span>各ページを画像化して白黒寄りに変換します。画質優先の通常モードより時間がかかります。</span>
+                    </div>
+                </label>
+            </div>
+
+            <button id="createButton" type="button">小冊子PDFを作成</button>
+            <div id="status" class="status">PDFを選んでから実行してください。</div>
+            <div id="downloads" class="downloads"></div>
+
+            <div class="notes">
+                元PDFのページ数が4の倍数でない場合は、必要な分だけ空白ページを自動で追加します。
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+        const fileInput = document.getElementById("pdfUpload");
+        const mergeBookletsInput = document.getElementById("mergeBooklets");
+        const monochromeInput = document.getElementById("monochrome");
+        const createButton = document.getElementById("createButton");
+        const statusBox = document.getElementById("status");
+        const downloadsBox = document.getElementById("downloads");
+        const activeUrls = [];
+
+        createButton.addEventListener("click", createBooklet);
+
+        function setStatus(message, tone = "neutral") {
+            statusBox.textContent = message;
+            statusBox.className = "status";
+            if (tone === "error") {
+                statusBox.classList.add("error");
+            }
+            if (tone === "success") {
+                statusBox.classList.add("success");
+            }
+        }
+
+        function clearDownloads() {
+            while (activeUrls.length > 0) {
+                URL.revokeObjectURL(activeUrls.pop());
+            }
+            downloadsBox.innerHTML = "";
+        }
+
+        function addDownloadLink(url, fileName, label) {
+            activeUrls.push(url);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
+            link.textContent = label;
+            link.className = "download-link";
+            downloadsBox.appendChild(link);
+        }
+
+        function buildSpreads(pageCount) {
+            const sheetCount = Math.ceil(pageCount / 4);
+            const paddedPageCount = sheetCount * 4;
+            const spreads = [];
+
+            for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex += 1) {
+                spreads.push({
+                    front: [paddedPageCount - 1 - sheetIndex * 2, sheetIndex * 2],
+                    back: [sheetIndex * 2 + 1, paddedPageCount - 2 - sheetIndex * 2]
+                });
+            }
+
+            return { sheetCount, paddedPageCount, spreads };
+        }
+
+        function getCellMetrics(pageSizes) {
+            return pageSizes.reduce((metrics, size) => ({
+                width: Math.max(metrics.width, size.width),
+                height: Math.max(metrics.height, size.height)
+            }), { width: 0, height: 0 });
+        }
+
+        async function renderGrayScalePages(pdfBytes, pageSizes) {
+            const loadingTask = pdfjsLib.getDocument({ data: pdfBytes.slice(0) });
+            const pdf = await loadingTask.promise;
+            const renderedPages = [];
+
+            for (let pageIndex = 0; pageIndex < pdf.numPages; pageIndex += 1) {
+                setStatus(`グレースケール化しています...\n${pageIndex + 1} / ${pdf.numPages} ページ`, "neutral");
+
+                const page = await pdf.getPage(pageIndex + 1);
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement("canvas");
+                const context = canvas.getContext("2d", { willReadFrequently: true });
+
+                canvas.width = Math.ceil(viewport.width);
+                canvas.height = Math.ceil(viewport.height);
+
+                await page.render({
+                    canvasContext: context,
+                    viewport
+                }).promise;
+
+                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                const { data } = imageData;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const gray = Math.round(data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+                    data[i] = gray;
+                    data[i + 1] = gray;
+                    data[i + 2] = gray;
+                }
+
+                context.putImageData(imageData, 0, 0);
+
+                const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+                const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+
+                renderedPages.push({
+                    type: "image",
+                    width: pageSizes[pageIndex].width,
+                    height: pageSizes[pageIndex].height,
+                    pngBytes
+                });
+            }
+
+            return renderedPages;
+        }
+
+        async function buildPageSources(pdfDoc, pdfBytes, monochrome) {
+            const pageSizes = pdfDoc.getPages().map((page) => ({
+                width: page.getWidth(),
+                height: page.getHeight()
+            }));
+
+            if (!monochrome) {
+                return pdfDoc.getPages().map((page, index) => ({
+                    type: "page",
+                    width: pageSizes[index].width,
+                    height: pageSizes[index].height,
+                    sourcePage: page
+                }));
+            }
+
+            return renderGrayScalePages(pdfBytes, pageSizes);
+        }
+
+        async function drawPlacedPage(targetDoc, targetPage, source, cellX, cellWidth, cellHeight) {
+            const scale = Math.min(cellWidth / source.width, cellHeight / source.height);
+            const drawWidth = source.width * scale;
+            const drawHeight = source.height * scale;
+            const x = cellX + (cellWidth - drawWidth) / 2;
+            const y = (cellHeight - drawHeight) / 2;
+
+            if (source.type === "page") {
+                const embeddedPage = await targetDoc.embedPage(source.sourcePage);
+                targetPage.drawPage(embeddedPage, { x, y, width: drawWidth, height: drawHeight });
+                return;
+            }
+
+            const embeddedImage = await targetDoc.embedPng(source.pngBytes);
+            targetPage.drawImage(embeddedImage, { x, y, width: drawWidth, height: drawHeight });
+        }
+
+        async function addSpreadPage(targetDoc, indices, sources, cellWidth, cellHeight) {
+            const page = targetDoc.addPage([cellWidth * 2, cellHeight]);
+
+            const [leftIndex, rightIndex] = indices;
+            const placements = [
+                { sourceIndex: leftIndex, x: 0 },
+                { sourceIndex: rightIndex, x: cellWidth }
+            ];
+
+            for (const placement of placements) {
+                const source = sources[placement.sourceIndex];
+                if (!source) {
+                    continue;
+                }
+                await drawPlacedPage(targetDoc, page, source, placement.x, cellWidth, cellHeight);
+            }
+        }
+
+        async function createBooklet() {
+            clearDownloads();
+
+            if (fileInput.files.length === 0) {
+                setStatus("PDFファイルをアップロードしてください。", "error");
+                return;
+            }
+
+            createButton.disabled = true;
+
+            try {
+                const file = fileInput.files[0];
+                const originalFileName = file.name.replace(/\.[^/.]+$/, "");
+                const mergeBooklets = mergeBookletsInput.checked;
+                const monochrome = monochromeInput.checked;
+                const arrayBuffer = await file.arrayBuffer();
+                const pdfBytes = new Uint8Array(arrayBuffer);
+                const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
+                const pageCount = pdfDoc.getPageCount();
+
+                if (pageCount === 0) {
+                    throw new Error("ページが含まれていないPDFです。");
+                }
+
+                const { sheetCount, paddedPageCount, spreads } = buildSpreads(pageCount);
+                const blankPages = paddedPageCount - pageCount;
+                const sources = await buildPageSources(pdfDoc, pdfBytes, monochrome);
+                const { width: cellWidth, height: cellHeight } = getCellMetrics(sources);
+
+                const frontDoc = await PDFLib.PDFDocument.create();
+                const backDoc = await PDFLib.PDFDocument.create();
+                const mergedDoc = mergeBooklets ? await PDFLib.PDFDocument.create() : null;
+
+                setStatus([
+                    "小冊子を作成しています...",
+                    `元ページ数: ${pageCount}`,
+                    `追加される空白ページ: ${blankPages}`,
+                    `シート数: ${sheetCount}`
+                ].join("\n"));
+
+                for (let i = 0; i < spreads.length; i += 1) {
+                    const spread = spreads[i];
+
+                    setStatus([
+                        "小冊子を作成しています...",
+                        `シート ${i + 1} / ${spreads.length}`,
+                        `元ページ数: ${pageCount}`,
+                        `追加される空白ページ: ${blankPages}`
+                    ].join("\n"));
+
+                    await addSpreadPage(frontDoc, spread.front, sources, cellWidth, cellHeight);
+                    await addSpreadPage(backDoc, spread.back, sources, cellWidth, cellHeight);
+
+                    if (mergedDoc) {
+                        await addSpreadPage(mergedDoc, spread.front, sources, cellWidth, cellHeight);
+                        await addSpreadPage(mergedDoc, spread.back, sources, cellWidth, cellHeight);
+                    }
+                }
+
+                if (mergedDoc) {
+                    const mergedBytes = await mergedDoc.save();
+                    const mergedUrl = URL.createObjectURL(new Blob([mergedBytes], { type: "application/pdf" }));
+                    addDownloadLink(
+                        mergedUrl,
+                        `${originalFileName}[小冊子統合].pdf`,
+                        "統合された小冊子PDFをダウンロード"
+                    );
+                } else {
+                    const frontBytes = await frontDoc.save();
+                    const backBytes = await backDoc.save();
+                    const frontUrl = URL.createObjectURL(new Blob([frontBytes], { type: "application/pdf" }));
+                    const backUrl = URL.createObjectURL(new Blob([backBytes], { type: "application/pdf" }));
+
+                    addDownloadLink(frontUrl, `${originalFileName}[おもて].pdf`, "おもてPDFをダウンロード");
+                    addDownloadLink(backUrl, `${originalFileName}[うら].pdf`, "うらPDFをダウンロード");
+                }
+
+                setStatus([
+                    "小冊子PDFの作成が完了しました。",
+                    `元ページ数: ${pageCount}`,
+                    `追加した空白ページ: ${blankPages}`,
+                    `出力シート数: ${sheetCount}`,
+                    monochrome ? "グレースケール化: 有効" : "グレースケール化: 無効"
+                ].join("\n"), "success");
+            } catch (error) {
+                console.error("エラーが発生しました:", error);
+                setStatus(`エラーが発生しました。\n${error.message}`, "error");
+            } finally {
+                createButton.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
